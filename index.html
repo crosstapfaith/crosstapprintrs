@@ -95,28 +95,6 @@
     .brand h1 { font-size: 15px; font-weight: 700; letter-spacing: 0.2px; }
     .brand .sub { font-size: 11px; color: var(--text-muted); font-family: var(--mono); }
 
-    .mode-switcher {
-      display: flex;
-      background: var(--bg-base);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 3px;
-      gap: 2px;
-    }
-    .mode-switcher button {
-      border: none;
-      background: transparent;
-      color: var(--text-muted);
-      padding: 5px 10px;
-      font-size: 12px;
-      border-radius: 6px;
-    }
-    .mode-switcher button.active {
-      background: var(--accent-soft);
-      color: var(--accent);
-      font-weight: 600;
-    }
-
     .topbar-right {
       display: flex;
       align-items: center;
@@ -443,12 +421,10 @@
       display: flex;
       flex-direction: column;
       gap: 6px;
-      cursor: pointer;
+      cursor: default;
       transition: border-color 0.15s;
     }
-    .ams-slot:hover { border-color: var(--border-strong); }
     .ams-slot.match-ready { border-color: var(--green); box-shadow: inset 0 0 0 1px rgba(34,197,94,0.3); }
-    .ams-slot.match-swap { border-color: var(--amber); }
     .spool-bar {
       height: 6px;
       background: var(--bg-base);
@@ -457,7 +433,7 @@
     }
     .spool-bar > div { height: 100%; border-radius: 999px; }
 
-    /* Modal / Drawer */
+    /* Modal */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -534,7 +510,6 @@
       border: 1px solid var(--border-strong);
       color: var(--text-muted);
     }
-    .hidden { display: none !important; }
   </style>
 </head>
 <body>
@@ -553,26 +528,22 @@
       </div>
     </div>
 
-    <div class="mode-switcher" role="tablist" aria-label="Connection Mode">
-      <button id="modeDemoBtn" class="active" onclick="setMode('demo')">Demo / Manual</button>
-      <button id="modeLanBtn" onclick="setMode('lan')">Local Bridge (LAN)</button>
-      <button id="modeGuideBtn" onclick="openModal('guideModal')">LAN Setup Guide</button>
-    </div>
-
     <div class="topbar-right">
-      <span id="bridgeStatusPill" class="pill amber"><span class="dot"></span>Demo Mode</span>
+      <span id="bridgeStatusPill" class="pill blue"><span class="dot"></span>Connecting Bridge</span>
+      <button class="sm" onclick="pollBridge()">Refresh Bridge</button>
       <button class="sm" onclick="openModal('shopifyModal')">Shopify / Import</button>
       <button class="sm" onclick="openModal('lanConfigModal')">Printer LAN Config</button>
+      <button class="sm" onclick="openModal('guideModal')">LAN Guide</button>
       <button class="sm" onclick="exportBackup()">Export JSON</button>
     </div>
   </header>
 
   <main class="workspace">
-    <!-- Left Sidebar: Shopify Order Queue -->
+    <!-- Left Sidebar: Order Queue -->
     <aside class="sidebar">
       <div class="sidebar-header">
         <div class="section-title">
-          <span>Shopify Order Queue</span>
+          <span>Order Queue</span>
           <span id="orderCountBadge" class="pill blue">0 orders</span>
         </div>
         <div style="display:flex; gap:6px;">
@@ -592,7 +563,7 @@
 
       <div style="padding:9px 12px; border-top:1px solid var(--border); font-size:11px; color:var(--text-dim); display:flex; justify-content:space-between;">
         <span>Shortcuts: <span class="kbd">/</span> Search <span class="kbd">N</span> New <span class="kbd">1</span> A1 <span class="kbd">2</span> P2S</span>
-        <button class="sm" onclick="resetDemoData()">Reset Demo</button>
+        <button class="sm" onclick="clearOrders()">Clear Queue</button>
       </div>
     </aside>
 
@@ -646,7 +617,7 @@
         </div>
       </section>
 
-      <!-- Bottom Strip: AMS Filament Quick-Select -->
+      <!-- Bottom Strip: AMS Filament Readout -->
       <section class="ams-grid" id="amsGrid"></section>
     </section>
   </main>
@@ -746,7 +717,7 @@
         <button class="sm" onclick="closeModal('lanConfigModal')">Close</button>
       </div>
       <div class="warning-box">
-        <strong>Bambu LAN Mode Reminder:</strong> Credentials are stored <strong>only</strong> in your browser's <code class="inline">localStorage</code> (never hardcoded in the repo). Enabling LAN-Only Mode affects Bambu Cloud / Handy phone app access—check Developer/LAN settings on the printer touchscreen before switching back.
+        <strong>Bambu LAN Mode Reminder:</strong> Credentials are stored <strong>only</strong> in your browser's <code class="inline">localStorage</code>. Enabling LAN-Only Mode affects Bambu Cloud / Handy phone app access—check Developer/LAN settings on the printer touchscreen before switching back.
       </div>
       <div class="field">
         <label>Local Bridge Base URL</label>
@@ -759,7 +730,7 @@
         </div>
         <div class="field">
           <label>A1 Serial Number</label>
-          <input id="a1Serial" type="text" placeholder="03919C..." />
+          <input id="a1Serial" type="text" placeholder="03919C442701136" />
         </div>
         <div class="field">
           <label>A1 LAN Access Code</label>
@@ -775,7 +746,7 @@
         </div>
         <div class="field">
           <label>P2S Serial Number</label>
-          <input id="p2sSerial" type="text" placeholder="22E8AJ..." />
+          <input id="p2sSerial" type="text" placeholder="22E8AJ672902129" />
         </div>
         <div class="field">
           <label>P2S LAN Access Code</label>
@@ -801,17 +772,17 @@
         <button class="sm" onclick="closeModal('guideModal')">Close</button>
       </div>
       <p style="font-size:13px; color:var(--text-muted);">
-        A static GitHub Pages site (<code class="inline">https://</code>) cannot open raw MQTT/FTPS TLS sockets directly to Bambu printers on your Cumming, GA Wi-Fi network. Run a tiny local helper on your home PC or Raspberry Pi to expose these REST endpoints:
+        CrossTap PrintOps runs directly against your local Node.js bridge on <code class="inline">http://localhost:8787</code>. Keep <code class="inline">C:\crosstap-bridge\server.js</code> running in PowerShell while using this dashboard.
       </p>
       <div style="background:var(--bg-base); border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-family:var(--mono); font-size:12px; line-height:1.7;">
-        <div>GET  /api/printers &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ status, temps, layer, progress, AMS slots</div>
+        <div>GET  /api/printers &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ temps, layer, progress, AMS slots</div>
         <div>GET  /api/orders/shopify → normalized Shopify orders queue</div>
         <div>POST /api/plates/assign &nbsp;→ { orderId, plateId, printerId }</div>
-        <div>GET  /cam/a1.mjpg &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ MJPEG / snapshot proxy for A1</div>
-        <div>GET  /cam/p2s.mjpg &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ MJPEG / snapshot proxy for P2S</div>
+        <div>GET  /cam/a1.mjpg &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ camera route for A1</div>
+        <div>GET  /cam/p2s.mjpg &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ camera route for P2S</div>
       </div>
       <div class="warning-box">
-        Check the <strong>Bambu Lab A1</strong> and <strong>P2S Combo</strong> screens under <em>Settings → Network → LAN Only Mode</em> to view each Access Code. Switching LAN Mode on disconnects the Bambu Handy cloud app until toggled back.
+        Enabling LAN-Only Mode affects Bambu Cloud / Handy phone app access—check Developer/LAN settings on the printer touchscreen before switching back.
       </div>
       <div style="display:flex; justify-content:flex-end;">
         <button class="primary sm" onclick="closeModal('guideModal')">Got It</button>
@@ -822,7 +793,7 @@
   <div id="toast" class="toast"></div>
 
   <script>
-    const STORAGE_KEY = 'crosstap_printops_v1';
+    const STORAGE_KEY = 'crosstap_printops_lan_v1';
 
     const COLOR_HEX = {
       'Black': '#181a20',
@@ -841,47 +812,34 @@
     ];
 
     const DEFAULT_STATE = {
-      mode: 'demo',
       filter: 'All',
-      selectedOrderId: '#CT-1042',
+      selectedOrderId: '',
       selectedPlateId: 'plate-10pack',
       shopConfig: { domain: 'crosstapfaith.myshopify.com', token: '' },
       lanConfig: {
         bridgeUrl: 'http://localhost:8787',
-        a1Ip: '', a1Serial: '', a1Code: '', a1Cam: '',
-        p2sIp: '', p2sSerial: '', p2sCode: '', p2sCam: ''
+        a1Ip: '192.168.12.202',
+        a1Serial: '03919C442701136',
+        a1Code: '',
+        a1Cam: 'http://localhost:8787/cam/a1.mjpg',
+        p2sIp: '192.168.12.190',
+        p2sSerial: '22E8AJ672902129',
+        p2sCode: '',
+        p2sCam: 'http://localhost:8787/cam/p2s.mjpg'
       },
-      orders: [
-        { id: '#CT-1042', customer: 'Hannah Brooks', combo: 'Black / White', pack: '10-Pack', qty: 1, fulfillment: 'Cumming Pickup', status: 'Pending', assignedTo: null },
-        { id: '#CT-1043', customer: 'Caleb Martin', combo: 'Black / Red', pack: 'Single', qty: 2, fulfillment: 'US Shipping', status: 'Printing', assignedTo: 'a1' },
-        { id: '#CT-1044', customer: 'Sarah Jenkins', combo: 'White / Black', pack: '10-Pack', qty: 1, fulfillment: 'US Shipping', status: 'Pending', assignedTo: null },
-        { id: '#CT-1045', customer: 'Micah Patel', combo: 'Black / Green', pack: 'Single', qty: 3, fulfillment: 'Cumming Pickup', status: 'Pending', assignedTo: null },
-        { id: '#CT-1046', customer: 'Abigail Carter', combo: 'Black / White', pack: 'Single', qty: 1, fulfillment: 'Cumming Pickup', status: 'Ready for Pickup', assignedTo: 'p2s' },
-        { id: '#CT-1047', customer: 'David Kim', combo: 'White / Black', pack: 'Single', qty: 2, fulfillment: 'US Shipping', status: 'Shipped', assignedTo: null }
-      ],
+      orders: [],
       printers: {
         a1: {
           id: 'a1', name: 'Bambu Lab A1', amsName: 'AMS Lite', nozzle: '0.4 mm',
-          status: 'Printing', job: '#CT-1043 • Black / Red', progress: 64, eta: '00:18',
-          nozzleTemp: 220, nozzleTarget: 220, bedTemp: 60, bedTarget: 60,
-          layer: 41, totalLayers: 64,
-          slots: [
-            { slot: 1, color: 'Black', material: 'PLA Basic', pct: null },
-            { slot: 2, color: 'White', material: 'PLA Basic', pct: null },
-            { slot: 3, color: 'Red', material: 'PLA Matte', pct: null }
-          ]
+          status: 'Offline', job: 'Waiting for LAN bridge', progress: 0, eta: '--:--',
+          nozzleTemp: 0, nozzleTarget: 0, bedTemp: 0, bedTarget: 0,
+          layer: 0, totalLayers: 0, slots: []
         },
         p2s: {
           id: 'p2s', name: 'Bambu Lab P2S Combo', amsName: 'AMS 2 Pro', nozzle: '0.4 mm',
-          status: 'Idle', job: 'Ready for next plate', progress: 0, eta: '--:--',
-          nozzleTemp: 28, nozzleTarget: 0, bedTemp: 26, bedTarget: 0,
-          layer: 0, totalLayers: 0,
-          slots: [
-            { slot: 1, color: 'White', material: 'PLA Basic', pct: null },
-            { slot: 2, color: 'Black', material: 'PLA Basic', pct: null },
-            { slot: 3, color: 'Gold', material: 'PLA Silk', pct: null },
-            { slot: 4, color: 'Red', material: 'PLA Basic', pct: null }
-          ]
+          status: 'Offline', job: 'Waiting for LAN bridge', progress: 0, eta: '--:--',
+          nozzleTemp: 0, nozzleTarget: 0, bedTemp: 0, bedTarget: 0,
+          layer: 0, totalLayers: 0, slots: []
         }
       }
     };
@@ -893,7 +851,18 @@
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return structuredClone(DEFAULT_STATE);
-        return { ...structuredClone(DEFAULT_STATE), ...JSON.parse(raw) };
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(DEFAULT_STATE),
+          ...parsed,
+          shopConfig: { ...DEFAULT_STATE.shopConfig, ...(parsed.shopConfig || {}) },
+          lanConfig: { ...DEFAULT_STATE.lanConfig, ...(parsed.lanConfig || {}) },
+          orders: Array.isArray(parsed.orders) ? parsed.orders : [],
+          printers: {
+            a1: { ...DEFAULT_STATE.printers.a1, ...(parsed.printers?.a1 || {}) },
+            p2s: { ...DEFAULT_STATE.printers.p2s, ...(parsed.printers?.p2s || {}) }
+          }
+        };
       } catch {
         return structuredClone(DEFAULT_STATE);
       }
@@ -932,25 +901,6 @@
       return '';
     }
 
-    function setMode(mode) {
-      state.mode = mode;
-      document.getElementById('modeDemoBtn').classList.toggle('active', mode === 'demo');
-      document.getElementById('modeLanBtn').classList.toggle('active', mode === 'lan');
-      const pill = document.getElementById('bridgeStatusPill');
-      if (mode === 'demo') {
-        pill.className = 'pill amber';
-        pill.innerHTML = '<span class="dot"></span>Demo Mode';
-        stopPolling();
-        toast('Switched to Demo / Manual mode.');
-      } else {
-        pill.className = 'pill blue';
-        pill.innerHTML = '<span class="dot"></span>LAN Bridge Polling';
-        startPolling();
-        toast('Polling local bridge at ' + (state.lanConfig.bridgeUrl || 'http://localhost:8787'));
-      }
-      saveState();
-    }
-
     function startPolling() {
       stopPolling();
       pollBridge();
@@ -963,17 +913,17 @@
     }
 
     async function pollBridge() {
-      if (state.mode !== 'lan') return;
       const base = (state.lanConfig.bridgeUrl || 'http://localhost:8787').replace(/\/$/, '');
       const pill = document.getElementById('bridgeStatusPill');
       try {
         const res = await fetch(`${base}/api/printers`);
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
-        if (data.a1) state.printers.a1 = { ...state.printers.a1, ...data.a1 };
-        if (data.p2s) state.printers.p2s = { ...state.printers.p2s, ...data.p2s };
+        if (data.a1) state.printers.a1 = { ...state.printers.a1, ...data.a1, id: 'a1' };
+        if (data.p2s) state.printers.p2s = { ...state.printers.p2s, ...data.p2s, id: 'p2s' };
         pill.className = 'pill green';
         pill.innerHTML = '<span class="dot"></span>LAN Connected';
+        saveState();
         renderPrinters();
         renderAms();
       } catch {
@@ -994,6 +944,7 @@
       state.selectedOrderId = id;
       const sel = document.getElementById('assignOrderSelect');
       if (sel) sel.value = id;
+      saveState();
       renderOrders();
       renderAms();
       updateAmsHint();
@@ -1030,40 +981,43 @@
       document.getElementById('orderCountBadge').textContent = `${filtered.length} shown`;
 
       if (!filtered.length) {
-        list.innerHTML = `<div style="padding:20px; text-align:center; color:var(--text-dim); font-size:12px;">No matching orders.</div>`;
-        return;
+        list.innerHTML = `<div style="padding:20px; text-align:center; color:var(--text-dim); font-size:12px;">No orders in queue. Add one or sync Shopify.</div>`;
+      } else {
+        list.innerHTML = filtered.map(o => {
+          const c = parseCombo(o.combo);
+          const sel = o.id === state.selectedOrderId ? 'selected' : '';
+          return `
+            <div class="order-card ${sel}" onclick="selectOrder('${o.id}')">
+              <div class="order-top">
+                <span class="order-id">${o.id} • ${o.customer}</span>
+                <span class="pill ${statusClass(o.status)}" style="padding:2px 7px; font-size:10px;">${o.status}</span>
+              </div>
+              <div class="order-meta">
+                <span class="swatch-pair">
+                  <span class="swatch" style="background:${COLOR_HEX[c.base] || '#333'}"></span>
+                  <span class="swatch" style="background:${COLOR_HEX[c.cross] || '#fff'}"></span>
+                </span>
+                <strong>${o.combo}</strong> • ${o.qty}x ${o.pack} ($${orderRevenue(o)})
+              </div>
+              <div class="order-meta" style="font-size:11px; color:var(--text-dim);">
+                <span>${o.fulfillment === 'Cumming Pickup' ? 'Cumming Pickup (Free)' : 'US Shipping ($4.50)'}</span>
+                ${o.assignedTo ? `<span class="pill blue" style="padding:1px 6px; font-size:10px;">${o.assignedTo.toUpperCase()}</span>` : ''}
+              </div>
+              <div class="order-actions">
+                <button class="sm" onclick="cycleOrderStatus('${o.id}', event)">Next Status</button>
+                <button class="sm primary" onclick="event.stopPropagation(); selectOrder('${o.id}'); assignSelectedToPrinter();">Assign →</button>
+              </div>
+            </div>
+          `;
+        }).join('');
       }
 
-      list.innerHTML = filtered.map(o => {
-        const c = parseCombo(o.combo);
-        const sel = o.id === state.selectedOrderId ? 'selected' : '';
-        return `
-          <div class="order-card ${sel}" onclick="selectOrder('${o.id}')">
-            <div class="order-top">
-              <span class="order-id">${o.id} • ${o.customer}</span>
-              <span class="pill ${statusClass(o.status)}" style="padding:2px 7px; font-size:10px;">${o.status}</span>
-            </div>
-            <div class="order-meta">
-              <span class="swatch-pair">
-                <span class="swatch" style="background:${COLOR_HEX[c.base] || '#333'}"></span>
-                <span class="swatch" style="background:${COLOR_HEX[c.cross] || '#fff'}"></span>
-              </span>
-              <strong>${o.combo}</strong> • ${o.qty}x ${o.pack} ($${orderRevenue(o)})
-            </div>
-            <div class="order-meta" style="font-size:11px; color:var(--text-dim);">
-              <span>${o.fulfillment === 'Cumming Pickup' ? '📍 Cumming Pickup (Free)' : '📦 US Shipping ($4.50)'}</span>
-              ${o.assignedTo ? `<span class="pill blue" style="padding:1px 6px; font-size:10px;">${o.assignedTo.toUpperCase()}</span>` : ''}
-            </div>
-            <div class="order-actions">
-              <button class="sm" onclick="cycleOrderStatus('${o.id}', event)">Next Status</button>
-              <button class="sm primary" onclick="event.stopPropagation(); selectOrder('${o.id}'); assignSelectedToPrinter();">Assign →</button>
-            </div>
-          </div>
-        `;
-      }).join('');
-
       const sel = document.getElementById('assignOrderSelect');
-      sel.innerHTML = state.orders.map(o => `<option value="${o.id}" ${o.id === state.selectedOrderId ? 'selected' : ''}>${o.id} — ${o.customer} (${o.combo}, ${o.pack})</option>`).join('');
+      if (!state.orders.length) {
+        sel.innerHTML = `<option value="">No orders</option>`;
+      } else {
+        sel.innerHTML = state.orders.map(o => `<option value="${o.id}" ${o.id === state.selectedOrderId ? 'selected' : ''}>${o.id} — ${o.customer} (${o.combo}, ${o.pack})</option>`).join('');
+      }
     }
 
     function renderPrinters() {
@@ -1086,13 +1040,13 @@
               ${camUrl ? `<img src="${camUrl}" alt="${p.name} live feed" onerror="this.style.display='none'" />` : `
                 <div style="text-align:center; color:var(--text-dim); font-size:12px;">
                   <div style="font-family:var(--mono); color:var(--text-muted); margin-bottom:4px;">${p.id.toUpperCase()} CAMERA OFFLINE</div>
-                  <div>Set MJPEG/snapshot URL in Printer LAN Config</div>
+                  <div>Set camera URL in Printer LAN Config</div>
                 </div>
               `}
               <div class="cam-overlay">
                 <div class="cam-top">
                   <span class="cam-badge">LIVE • ${p.id.toUpperCase()}</span>
-                  <span class="cam-badge">${state.mode === 'lan' ? 'LAN' : 'SIM'}</span>
+                  <span class="cam-badge">LAN</span>
                 </div>
                 <div class="cam-bottom">
                   <span class="cam-badge">${p.job}</span>
@@ -1116,12 +1070,6 @@
               <div class="tele-cell"><div class="k">Bed</div><div class="v">${p.bedTemp}° / ${p.bedTarget}°</div></div>
               <div class="tele-cell"><div class="k">ETA</div><div class="v">${p.eta}</div></div>
               <div class="tele-cell"><div class="k">AMS</div><div class="v">${p.amsName}</div></div>
-            </div>
-
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button class="sm" onclick="togglePrinterPause('${p.id}')">${isPrinting ? 'Pause' : 'Start / Resume'}</button>
-              <button class="sm success" onclick="completePrinterJob('${p.id}')">Mark Complete</button>
-              <button class="sm" onclick="bumpProgress('${p.id}')">+10% Sim</button>
             </div>
           </div>
         `;
@@ -1183,7 +1131,7 @@
                 const match = needed && (s.color === needed.base || s.color === needed.cross);
                 const hasPct = typeof s.pct === 'number' && Number.isFinite(s.pct);
                 return `
-                  <div class="ams-slot ${match ? 'match-ready' : ''}" onclick="cycleSlotColor('${p.id}', ${s.slot})" title="Click to cycle filament color">
+                  <div class="ams-slot ${match ? 'match-ready' : ''}" title="Updated from printer / bridge">
                     <div style="display:flex; justify-content:space-between; align-items:center; font-family:var(--mono); font-size:11px; color:var(--text-dim);">
                       <span>Slot ${s.slot}</span>
                       ${hasPct ? `<span>${s.pct}%</span>` : `<span>No RFID</span>`}
@@ -1208,7 +1156,10 @@
       const hint = document.getElementById('amsMatchHint');
       const order = state.orders.find(o => o.id === state.selectedOrderId);
       const pid = document.getElementById('assignPrinterSelect').value;
-      if (!order || !hint) return;
+      if (!order || !hint) {
+        if (hint) hint.textContent = '';
+        return;
+      }
       const needed = parseCombo(order.combo);
       const loaded = (state.printers[pid].slots || []).map(s => s.color);
       const ok = loaded.includes(needed.base) && loaded.includes(needed.cross);
@@ -1217,83 +1168,32 @@
         : `<span style="color:var(--amber);">⚠ Swap needed on ${pid.toUpperCase()} for ${order.combo}</span>`;
     }
 
-    function cycleSlotColor(printerId, slotNum) {
-      const palette = Object.keys(COLOR_HEX);
-      const slot = state.printers[printerId].slots.find(s => s.slot === slotNum);
-      if (!slot) return;
-      slot.color = palette[(palette.indexOf(slot.color) + 1) % palette.length];
-      saveState();
-      renderAms();
-      toast(`${printerId.toUpperCase()} Slot ${slotNum} set to ${slot.color}`);
-    }
-
     async function assignSelectedToPrinter() {
       const orderId = document.getElementById('assignOrderSelect').value;
       const printerId = document.getElementById('assignPrinterSelect').value;
       const plate = DEFAULT_PLATES.find(p => p.id === state.selectedPlateId) || DEFAULT_PLATES[0];
       const order = state.orders.find(o => o.id === orderId);
-      if (!order) return;
-
-      order.assignedTo = printerId;
-      order.status = 'Printing';
-      const p = state.printers[printerId];
-      p.status = 'Printing';
-      p.job = `${order.id} • ${order.combo} (${plate.sku})`;
-      p.progress = 5;
-      p.layer = 3;
-      p.totalLayers = plate.count === 10 ? 68 : 64;
-      p.nozzleTarget = 220;
-      p.bedTarget = 60;
-      p.eta = `${String(Math.floor(plate.estMin / 60)).padStart(2, '0')}:${String(plate.estMin % 60).padStart(2, '0')}`;
-
-      if (state.mode === 'lan') {
-        const base = (state.lanConfig.bridgeUrl || 'http://localhost:8787').replace(/\/$/, '');
-        try {
-          await fetch(`${base}/api/plates/assign`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ orderId, plateId: plate.id, printerId })
-          });
-        } catch {
-          toast('Assigned locally (bridge unreachable).');
-        }
+      if (!order) {
+        toast('Select or add an order first.');
+        return;
       }
 
-      saveState();
-      renderAll();
-      toast(`Sent ${order.id} (${plate.name}) to ${p.name}`);
-    }
-
-    function togglePrinterPause(pid) {
-      const p = state.printers[pid];
-      p.status = p.status === 'Printing' ? 'Paused' : 'Printing';
-      saveState();
-      renderPrinters();
-    }
-
-    function bumpProgress(pid) {
-      const p = state.printers[pid];
-      p.progress = Math.min(100, p.progress + 10);
-      if (p.totalLayers > 0) p.layer = Math.round((p.progress / 100) * p.totalLayers);
-      if (p.progress >= 100) p.status = 'Idle';
-      saveState();
-      renderPrinters();
-    }
-
-    function completePrinterJob(pid) {
-      const p = state.printers[pid];
-      p.progress = 100;
-      p.layer = p.totalLayers;
-      p.status = 'Idle';
-      p.eta = '00:00';
-      state.orders.forEach(o => {
-        if (o.assignedTo === pid && o.status === 'Printing') {
-          o.status = o.fulfillment === 'Cumming Pickup' ? 'Ready for Pickup' : 'Shipped';
-        }
-      });
-      saveState();
-      renderAll();
-      toast(`${p.name} job marked complete.`);
+      const base = (state.lanConfig.bridgeUrl || 'http://localhost:8787').replace(/\/$/, '');
+      try {
+        const res = await fetch(`${base}/api/plates/assign`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderId, plateId: plate.id, printerId })
+        });
+        if (!res.ok) throw new Error();
+        order.assignedTo = printerId;
+        order.status = 'Printing';
+        saveState();
+        renderAll();
+        toast(`Assigned ${order.id} (${plate.name}) to ${state.printers[printerId].name}`);
+      } catch {
+        toast('Bridge unreachable at ' + base);
+      }
     }
 
     function addNewOrder() {
@@ -1311,6 +1211,14 @@
       toast(`Added ${id} for ${customer}`);
     }
 
+    function clearOrders() {
+      state.orders = [];
+      state.selectedOrderId = '';
+      saveState();
+      renderAll();
+      toast('Order queue cleared.');
+    }
+
     function saveShopifyConfig() {
       state.shopConfig.domain = document.getElementById('shopDomain').value.trim();
       state.shopConfig.token = document.getElementById('shopToken').value.trim();
@@ -1324,8 +1232,9 @@
         const res = await fetch(`${base}/api/orders/shopify`);
         if (!res.ok) throw new Error();
         const rows = await res.json();
-        if (Array.isArray(rows) && rows.length) {
+        if (Array.isArray(rows)) {
           state.orders = rows;
+          state.selectedOrderId = rows[0]?.id || '';
           saveState();
           renderAll();
           toast(`Synced ${rows.length} Shopify orders.`);
@@ -1340,6 +1249,7 @@
         const rows = JSON.parse(document.getElementById('jsonImportBox').value);
         if (!Array.isArray(rows)) throw new Error();
         state.orders = [...rows, ...state.orders];
+        if (!state.selectedOrderId && state.orders[0]) state.selectedOrderId = state.orders[0].id;
         saveState();
         closeModal('shopifyModal');
         renderAll();
@@ -1360,6 +1270,7 @@
             const rows = JSON.parse(text);
             if (Array.isArray(rows)) {
               state.orders = [...rows, ...state.orders];
+              if (!state.selectedOrderId && state.orders[0]) state.selectedOrderId = state.orders[0].id;
               saveState();
               renderAll();
               toast(`Imported ${rows.length} orders from JSON.`);
@@ -1381,6 +1292,7 @@
             };
           });
           state.orders = [...imported, ...state.orders];
+          if (!state.selectedOrderId && state.orders[0]) state.selectedOrderId = state.orders[0].id;
           saveState();
           renderAll();
           toast(`Imported ${imported.length} orders from CSV.`);
@@ -1404,6 +1316,7 @@
       saveState();
       closeModal('lanConfigModal');
       renderPrinters();
+      startPolling();
       toast('LAN configuration saved locally.');
     }
 
@@ -1414,13 +1327,6 @@
       a.download = 'crosstap-printops-backup.json';
       a.click();
       toast('Exported backup JSON.');
-    }
-
-    function resetDemoData() {
-      state = structuredClone(DEFAULT_STATE);
-      saveState();
-      renderAll();
-      toast('Demo data restored.');
     }
 
     function openModal(id) {
@@ -1464,6 +1370,7 @@
     }
 
     renderAll();
+    startPolling();
   </script>
 </body>
 </html>
