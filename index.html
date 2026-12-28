@@ -628,7 +628,7 @@
       <!-- Plate & Batch Selector -->
       <section class="panel">
         <div class="section-title">
-          <span>Plate & Batch Selector</span>
+          <span>Plate &amp; Batch Selector</span>
           <span style="font-size:11px; color:var(--text-muted); font-weight:500;">Map CrossTap SKUs to build plates &amp; assign to A1 or P2S</span>
         </div>
         <div class="plates-grid" id="platesGrid"></div>
@@ -755,11 +755,11 @@
       <div class="form-grid">
         <div class="field">
           <label>A1 IP Address</label>
-          <input id="a1Ip" type="text" placeholder="192.168.1.50" />
+          <input id="a1Ip" type="text" placeholder="192.168.12.202" />
         </div>
         <div class="field">
           <label>A1 Serial Number</label>
-          <input id="a1Serial" type="text" placeholder="03919A..." />
+          <input id="a1Serial" type="text" placeholder="03919C..." />
         </div>
         <div class="field">
           <label>A1 LAN Access Code</label>
@@ -771,11 +771,11 @@
         </div>
         <div class="field">
           <label>P2S IP Address</label>
-          <input id="p2sIp" type="text" placeholder="192.168.1.51" />
+          <input id="p2sIp" type="text" placeholder="192.168.12.190" />
         </div>
         <div class="field">
           <label>P2S Serial Number</label>
-          <input id="p2sSerial" type="text" placeholder="00M09A..." />
+          <input id="p2sSerial" type="text" placeholder="22E8AJ..." />
         </div>
         <div class="field">
           <label>P2S LAN Access Code</label>
@@ -830,7 +830,8 @@
       'Red': '#dc2626',
       'Green': '#16a34a',
       'Gold': '#eab308',
-      'Blue': '#2563eb'
+      'Blue': '#2563eb',
+      'Gray': '#64748b'
     };
 
     const DEFAULT_PLATES = [
@@ -865,10 +866,9 @@
           nozzleTemp: 220, nozzleTarget: 220, bedTemp: 60, bedTarget: 60,
           layer: 41, totalLayers: 64,
           slots: [
-            { slot: 1, color: 'Black', material: 'PLA Basic', pct: 82 },
-            { slot: 2, color: 'White', material: 'PLA Basic', pct: 65 },
-            { slot: 3, color: 'Red', material: 'PLA Matte', pct: 48 },
-            { slot: 4, color: 'Green', material: 'PLA Basic', pct: 74 }
+            { slot: 1, color: 'Black', material: 'PLA Basic', pct: null },
+            { slot: 2, color: 'White', material: 'PLA Basic', pct: null },
+            { slot: 3, color: 'Red', material: 'PLA Matte', pct: null }
           ]
         },
         p2s: {
@@ -877,10 +877,10 @@
           nozzleTemp: 28, nozzleTarget: 0, bedTemp: 26, bedTarget: 0,
           layer: 0, totalLayers: 0,
           slots: [
-            { slot: 1, color: 'White', material: 'PLA Basic', pct: 91 },
-            { slot: 2, color: 'Black', material: 'PLA Basic', pct: 58 },
-            { slot: 3, color: 'Gold', material: 'PLA Silk', pct: 40 },
-            { slot: 4, color: 'Red', material: 'PLA Basic', pct: 33 }
+            { slot: 1, color: 'White', material: 'PLA Basic', pct: null },
+            { slot: 2, color: 'Black', material: 'PLA Basic', pct: null },
+            { slot: 3, color: 'Gold', material: 'PLA Silk', pct: null },
+            { slot: 4, color: 'Red', material: 'PLA Basic', pct: null }
           ]
         }
       }
@@ -1166,7 +1166,8 @@
       const grid = document.getElementById('amsGrid');
 
       grid.innerHTML = [state.printers.a1, state.printers.p2s].map(p => {
-        const colorsLoaded = p.slots.map(s => s.color);
+        const loadedSlots = (p.slots || []).filter(s => s && (s.color || s.material));
+        const colorsLoaded = loadedSlots.map(s => s.color);
         const hasBase = needed ? colorsLoaded.includes(needed.base) : false;
         const hasCross = needed ? colorsLoaded.includes(needed.cross) : false;
         const ready = needed ? (hasBase && hasCross) : false;
@@ -1178,23 +1179,24 @@
               ${needed ? `<span class="pill ${ready ? 'green' : 'amber'}" style="padding:2px 7px; font-size:10px;">${ready ? 'Ready for ' + order.combo : 'Swap Needed'}</span>` : ''}
             </div>
             <div class="ams-slots">
-              ${p.slots.map(s => {
+              ${loadedSlots.length ? loadedSlots.map(s => {
                 const match = needed && (s.color === needed.base || s.color === needed.cross);
+                const hasPct = typeof s.pct === 'number' && Number.isFinite(s.pct);
                 return `
                   <div class="ams-slot ${match ? 'match-ready' : ''}" onclick="cycleSlotColor('${p.id}', ${s.slot})" title="Click to cycle filament color">
                     <div style="display:flex; justify-content:space-between; align-items:center; font-family:var(--mono); font-size:11px; color:var(--text-dim);">
                       <span>Slot ${s.slot}</span>
-                      <span>${s.pct}%</span>
+                      ${hasPct ? `<span>${s.pct}%</span>` : `<span>No RFID</span>`}
                     </div>
                     <div style="display:flex; align-items:center; gap:6px;">
-                      <span class="swatch" style="width:16px; height:16px; background:${COLOR_HEX[s.color] || '#444'}"></span>
+                      <span class="swatch" style="width:16px; height:16px; background:${COLOR_HEX[s.color] || s.hex || '#444'}"></span>
                       <strong style="font-size:12px;">${s.color}</strong>
                     </div>
-                    <div style="font-size:11px; color:var(--text-muted);">${s.material}</div>
-                    <div class="spool-bar"><div style="width:${s.pct}%; background:${COLOR_HEX[s.color] || '#38bdf8'};"></div></div>
+                    <div style="font-size:11px; color:var(--text-muted);">${s.material || 'PLA'}</div>
+                    ${hasPct ? `<div class="spool-bar"><div style="width:${s.pct}%; background:${COLOR_HEX[s.color] || '#38bdf8'};"></div></div>` : ''}
                   </div>
                 `;
-              }).join('')}
+              }).join('') : `<div style="grid-column:1/-1; font-size:12px; color:var(--text-dim);">No spools detected.</div>`}
             </div>
           </div>
         `;
@@ -1208,7 +1210,7 @@
       const pid = document.getElementById('assignPrinterSelect').value;
       if (!order || !hint) return;
       const needed = parseCombo(order.combo);
-      const loaded = state.printers[pid].slots.map(s => s.color);
+      const loaded = (state.printers[pid].slots || []).map(s => s.color);
       const ok = loaded.includes(needed.base) && loaded.includes(needed.cross);
       hint.innerHTML = ok
         ? `<span style="color:var(--green);">✓ ${pid.toUpperCase()} has ${order.combo} loaded</span>`
